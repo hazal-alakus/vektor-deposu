@@ -1,5 +1,15 @@
 package dugum
 
+import (
+	"encoding/binary"
+	"errors"
+	"hash/crc32"
+	"os"
+	"path/filepath"
+	"sync"
+	"vektordeposu/vektor"
+)
+
 // ★★★ BU DOSYA SİZİN YAZACAĞINIZ KISIMDIR (Görev A: sistem çağrılarıyla diske yazma) ★★★
 //
 // DiskDepo, Depo arayüzünü (depo.go) diske yazarak gerçekleştirmektedir. Düğüm
@@ -16,10 +26,12 @@ package dugum
 // KAYDET (yazma sırası değiştirilmemelidir):
 //
 //  1. metin.dat sonuna ekleyiniz → fsync
+//
 //  2. vektor.dat sonuna ekleyiniz → fsync
+//
 //  3. Ancak bundan sonra nil döndürünüz.
 //
-//	Aynı id ikinci kez gelirse diske yazmadan nil döndürünüz.
+//     Aynı id ikinci kez gelirse diske yazmadan nil döndürünüz.
 //
 // AÇILIŞ (kill -9 sonrası kurtarma):
 //
@@ -38,31 +50,193 @@ package dugum
 //
 // Kullanılabilecek paketler: os, syscall, golang.org/x/sys/unix, encoding/binary,
 // hash/crc32, sync. Hazır veritabanı kütüphanesi kullanılamaz.
-
-import (
-	"vektordeposu/vektor" // Sonuc
-)
-
 type DiskDepo struct {
-	klasor string
-	// TODO: açık dosyalar, id → ofset haritası, mmap edilmiş bölge, kilitler...
+	klasor      string
+	mu          sync.RWMutex
+	metinDosya  *os.File
+	vektorDosya *os.File
+	ofsetler    map[uint64]int64
+	esleme      []byte
+	bozuk       bool
 }
+
+// TODO: açık dosyalar, id → ofset haritası, mmap edilmiş bölge, kilitler...
 
 // AcDiskDepo, klasördeki dosyaları açmakta (yoksa oluşturmakta), kurtarma
 // adımlarını uygulamakta ve depoyu kullanıma hazırlamaktadır.
 func AcDiskDepo(klasor string) (*DiskDepo, error) {
-	// TODO
-	return nil, ErrYapilmadi
+
+	if err := os.MkdirAll(klasor, 0755); err != nil {
+		return nil, err
+	}
+
+	m, err := os.OpenFile(
+		filepath.Join(klasor, "metin.dat"),
+		os.O_CREATE|os.O_RDWR|os.O_APPEND,
+		0644,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	v, err := os.OpenFile(
+		filepath.Join(klasor, "vektor.dat"),
+		os.O_CREATE|os.O_RDWR|os.O_APPEND,
+		0644,
+	)
+	if err != nil {
+		m.Close()
+		return nil, err
+	}
+
+	d := &DiskDepo{
+		klasor:      klasor,
+		metinDosya:  m,
+		vektorDosya: v,
+		ofsetler:    make(map[uint64]int64),
+	}
+
+	return d, nil
 }
 
 func (d *DiskDepo) Kaydet(id uint64, metin string, v []byte) error {
-	// TODO
-	return ErrYapilmadi
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.bozuk {
+		return errors.New("depo kurtarma gerektiriyor")
+	}
+
+	if _, var_ := d.ofsetler[id]; var_ {
+		return nil
+	}
+
+	if len(v) != 1536 {
+		return errors.New("gecersiz vektor boyutu")
+	}
+
+	metinBayt := []byte(metin)
+
+	if uint64(len(metinBayt)) > uint64(^uint32(0)) {
+		return errors.New("metin cok uzun")
+	}
+
+	crc := crc32.ChecksumIEEE(metinBayt)
+
+	baslik := make([]byte, 16)
+
+	binary.LittleEndian.PutUint64(baslik[0:8], id)
+	binary.LittleEndian.PutUint32(baslik[8:12], uint32(len(metinBayt)))
+	binary.LittleEndian.PutUint32(baslik[12:16], crc)
+
+	metinBilgi, err := d.metinDosya.Stat()
+	if err != nil {
+		return err
+	}
+
+	vektorBilgi, err := d.vektorDosya.Stat()
+	if err != nil {
+		return err
+	}
+
+	metinOfset := metinBilgi.Size()
+	vektorOfset := vektorBilgi.Size()
+
+	// Hata durumunda dosyalari eski boyutlarina dondur.
+	geriAl := func(yazmaHatasi error) error {
+		e1 := d.metinDosya.Truncate(metinOfset)
+		e2 := d.vektorDosya.Truncate(vektorOfset)
+		e3 := d.metinDosya.Sync()
+		e4 := d.vektorDosya.Sync()
+
+		if e1 != nil || e2 != nil || e3 != nil || e4 != nil {
+			d.bozuk = true
+			return errors.New("yazma ve geri alma basarisiz: " +
+				yazmaHatasi.Error())
+		}
+
+		return yazmaHatasi
+	}
+
+	kayit := append(baslik, metinBayt...)
+
+	if _, err := d.metinDosya.Write(kayit); err != nil {
+		return geriAl(err)
+	}
+
+	if err := d.metinDosya.Sync(); err != nil {
+		return geriAl(err)
+	}
+
+	vektorKayit := make([]byte, 1544)
+	binary.LittleEndian.PutUint64(vektorKayit[0:8], id)
+	copy(vektorKayit[8:], v)
+
+	if _, err := d.vektorDosya.Write(vektorKayit); err != nil {
+		return geriAl(err)
+	}
+
+	if err := d.vektorDosya.Sync(); err != nil {
+		return geriAl(err)
+	}
+
+	d.ofsetler[id] = metinOfset
+
+	return nil
 }
 
 func (d *DiskDepo) Getir(id uint64) (string, bool, error) {
-	// TODO: id → ofset haritasından metin.dat'taki yeri bulunuz (pread kullanılabilir).
-	return "", false, ErrYapilmadi
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	return d.getirKilitli(id)
+}
+
+func (d *DiskDepo) getirKilitli(id uint64) (string, bool, error) {
+	if d.bozuk {
+		return "", false, errors.New("depo kurtarma gerektiriyor")
+	}
+
+	ofset, ok := d.ofsetler[id]
+
+	if !ok {
+		return "", false, nil
+	}
+
+	baslik := make([]byte, 16)
+
+	if _, err := d.metinDosya.ReadAt(baslik, ofset); err != nil {
+		return "", false, err
+	}
+
+	kayitID := binary.LittleEndian.Uint64(baslik[0:8])
+	uzunluk := binary.LittleEndian.Uint32(baslik[8:12])
+	crc := binary.LittleEndian.Uint32(baslik[12:16])
+
+	if kayitID != id {
+		return "", false, errors.New("ID uyusmazligi")
+	}
+
+	bilgi, err := d.metinDosya.Stat()
+	if err != nil {
+		return "", false, err
+	}
+
+	if int64(uzunluk) > bilgi.Size()-ofset-16 {
+		return "", false, errors.New("eksik metin kaydi")
+	}
+
+	metinBayt := make([]byte, int(uzunluk))
+
+	if _, err := d.metinDosya.ReadAt(metinBayt, ofset+16); err != nil {
+		return "", false, err
+	}
+
+	if crc32.ChecksumIEEE(metinBayt) != crc {
+		return "", false, errors.New("CRC32 uyusmazligi")
+	}
+
+	return string(metinBayt), true, nil
 }
 
 func (d *DiskDepo) Ara(sorgu []float32, k int) ([]vektor.Sonuc, error) {
@@ -71,11 +245,22 @@ func (d *DiskDepo) Ara(sorgu []float32, k int) ([]vektor.Sonuc, error) {
 }
 
 func (d *DiskDepo) Sayi() int {
-	// TODO
-	return 0
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	return len(d.ofsetler)
 }
 
 func (d *DiskDepo) Kapat() error {
-	// TODO: munmap, close
-	return nil
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	e1 := d.metinDosya.Close()
+	e2 := d.vektorDosya.Close()
+
+	if e1 != nil {
+		return e1
+	}
+
+	return e2
 }
