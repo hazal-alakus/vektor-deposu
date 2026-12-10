@@ -2,6 +2,7 @@ package dugum
 
 import (
 	"encoding/binary"
+	"math"
 	"os"
 	"syscall"
 
@@ -40,7 +41,13 @@ func vektorleriAra(veri []byte, sorgu []float32, k int) ([]vektor.Sonuc, error) 
 
 	adet := len(veri) / aramaKayitBoyutu
 
-	sonuclar := make([]vektor.Sonuc, 0, adet)
+	if k > adet {
+		k = adet
+	}
+
+	sonuclar := make([]vektor.Sonuc, 0, k)
+
+	var v [vektor.Boyut]float32
 
 	for i := 0; i < adet; i++ {
 		baslangic := i * aramaKayitBoyutu
@@ -48,20 +55,39 @@ func vektorleriAra(veri []byte, sorgu []float32, k int) ([]vektor.Sonuc, error) 
 
 		kayit := veri[baslangic:bitis]
 
-		id, v, err := vektorOku(kayit)
-		if err != nil {
-			return nil, err
+		id := binary.LittleEndian.Uint64(kayit[:8])
+
+		for j := range v {
+			ofset := 8 + j*4
+
+			v[j] = math.Float32frombits(
+				binary.LittleEndian.Uint32(kayit[ofset:]),
+			)
 		}
 
-		skor := vektor.IcCarpim(sorgu, v)
+		skor := vektor.IcCarpim(sorgu, v[:])
 
-		sonuclar = append(sonuclar, vektor.Sonuc{
+		sonuc := vektor.Sonuc{
 			ID:   id,
 			Skor: skor,
-		})
+		}
+
+		if len(sonuclar) < k {
+			sonuclar = append(sonuclar, sonuc)
+			sonuclar = vektor.EnIyiK(sonuclar, k)
+		} else {
+			son := sonuclar[k-1]
+
+			if skor > son.Skor ||
+				(skor == son.Skor && id < son.ID) {
+
+				sonuclar[k-1] = sonuc
+				sonuclar = vektor.EnIyiK(sonuclar, k)
+			}
+		}
 	}
 
-	return vektor.EnIyiK(sonuclar, k), nil
+	return sonuclar, nil
 }
 
 func vektorEsle(dosya *os.File) ([]byte, error) {

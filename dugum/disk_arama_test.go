@@ -178,3 +178,102 @@ func TestMmapYenile(t *testing.T) {
 
 	t.Log("Remapping basarili:", sonuclar)
 }
+
+func TestBosDepo(t *testing.T) {
+	sorgu := make([]float32, vektor.Boyut)
+
+	sonuclar, err := vektorleriAra(nil, sorgu, 5)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(sonuclar) != 0 {
+		t.Fatal("Bos depoda sonuc olmamali")
+	}
+}
+
+func TestHataliSorgu(t *testing.T) {
+	sorgu := make([]float32, 100)
+
+	_, err := vektorleriAra(nil, sorgu, 5)
+
+	if err == nil {
+		t.Fatal("Hatali sorgu boyutu kabul edildi")
+	}
+}
+
+func TestEsitSkor(t *testing.T) {
+	sorgu := make([]float32, vektor.Boyut)
+	sorgu[0] = 1
+
+	var veri []byte
+
+	for _, id := range []uint64{5, 2, 8} {
+		v := make([]float32, vektor.Boyut)
+		v[0] = 1
+
+		kayit := make([]byte, aramaKayitBoyutu)
+		binary.LittleEndian.PutUint64(kayit[:8], id)
+		copy(kayit[8:], vektor.Kodla(v))
+
+		veri = append(veri, kayit...)
+	}
+
+	sonuclar, err := vektorleriAra(veri, sorgu, 3)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(sonuclar) != 3 {
+		t.Fatal("3 sonuc bekleniyordu")
+	}
+
+	if sonuclar[0].ID != 2 ||
+		sonuclar[1].ID != 5 ||
+		sonuclar[2].ID != 8 {
+		t.Fatal("Esit skor siralamasi hatali:", sonuclar)
+	}
+}
+
+func TestBuyukK(t *testing.T) {
+	sorgu := make([]float32, vektor.Boyut)
+	veri := make([]byte, aramaKayitBoyutu)
+
+	sonuclar, err := vektorleriAra(veri, sorgu, 10)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(sonuclar) != 1 {
+		t.Fatal("Yalnizca 1 kayit donmeliydi")
+	}
+}
+
+func TestSifirK(t *testing.T) {
+	sorgu := make([]float32, vektor.Boyut)
+	veri := make([]byte, aramaKayitBoyutu)
+
+	sonuclar, err := vektorleriAra(veri, sorgu, 0)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(sonuclar) != 0 {
+		t.Fatal("K=0 icin sonuc donmemeli")
+	}
+}
+
+func TestBozukKayit(t *testing.T) {
+	sorgu := make([]float32, vektor.Boyut)
+	veri := make([]byte, 100)
+
+	_, err := vektorleriAra(veri, sorgu, 5)
+
+	if err == nil {
+		t.Fatal("Eksik kayit kabul edildi")
+	}
+}
