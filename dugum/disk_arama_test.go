@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"os"
 	"testing"
+	"time"
 
 	"vektordeposu/vektor"
 )
@@ -275,5 +276,74 @@ func TestBozukKayit(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("Eksik kayit kabul edildi")
+	}
+}
+
+func TestMilyonVektorArama(t *testing.T) {
+	yol := os.Getenv("VEKTOR_TEST_DOSYA")
+
+	if yol == "" {
+		t.Skip("Performans dosyasi belirtilmedi")
+	}
+
+	dosya, err := os.Open(yol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dosya.Close()
+
+	veri, err := vektorEsle(dosya)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() {
+		if err := vektorEslemeKaldir(veri); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	adet := len(veri) / aramaKayitBoyutu
+
+	if adet != 1000000 {
+		t.Fatal("Bir milyon vektor bekleniyordu:", adet)
+	}
+
+	_, sorgu, err := vektorOku(veri[:aramaKayitBoyutu])
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Onbellegi isit.
+	_, err = vektorleriAra(veri, sorgu, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i := 1; i <= 3; i++ {
+		baslangic := time.Now()
+
+		sonuclar, err := vektorleriAra(veri, sorgu, 10)
+
+		sure := time.Since(baslangic)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if len(sonuclar) != 10 {
+			t.Fatal("10 sonuc bekleniyordu")
+		}
+
+		if sonuclar[0].ID != 1 {
+			t.Fatal("En iyi sonuc hatali")
+		}
+
+		t.Logf("Test %d: %d vektor, %.3f saniye",
+			i, adet, sure.Seconds())
+
+		if sure >= 2*time.Second {
+			t.Errorf("2 saniye hedefi asildi: %v", sure)
+		}
 	}
 }
