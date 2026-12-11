@@ -287,3 +287,56 @@ protoc --go_out=. --go_opt=module=vektordeposu --go-grpc_out=. --go-grpc_opt=mod
 ```
 
 Değişikliğin gerekçesi README'nize yazılmalıdır.
+
+
+## M2 — fsync Yazma Performansı Ölçümü
+
+**Sorumlu öğrenci:** Hazal Alakuş
+
+### Ölçümün amacı
+
+DiskDepo içerisindeki Kaydet fonksiyonunun fsync kullanıldığında ve kullanılmadığında saniyede kaç kayıt yazabildiğini karşılaştırmak.
+
+### Test ortamı
+
+- İşlemci: AMD Ryzen 7 7730U
+- Disk: WD PC SN740 512 GB SSD
+- İşletim sistemi: Ubuntu 26.04.1 LTS
+- Çalışma ortamı: WSL
+- Dosya sistemi: ext4 (WSL sanal diski)
+- Go sürümü: 1.26.0
+- Her deneydeki kayıt sayısı: 10.000
+- Tekrar sayısı: 3
+
+### Ölçüm yöntemi
+
+`dugum/disk_m2_test.go` dosyasında oluşturulan TestM2Kaydet fonksiyonu ile DiskDepo.Kaydet doğrudan çağrılmıştır.
+
+Ölçüm komutu:
+
+`TMPDIR="$HOME/m2-olcum" go test -v -run '^TestM2Kaydet$' -count=3 ./dugum`
+
+İlk denemede /tmp klasörünün tmpfs üzerinde bulunduğu tespit edilmiştir. Disk performansını doğru değerlendirebilmek için bu sonuçlar kullanılmamış ve ölçümler ext4 dosya sistemi üzerinde tekrarlanmıştır.
+
+Fsync kullanılan deneyde her kayıt için metin.dat ve vektor.dat dosyalarında Sync çağrıları yapılmıştır. Fsync kullanılmayan deneyde yalnızca Kaydet fonksiyonundaki bu iki çağrı geçici olarak devre dışı bırakılmıştır. Deney sonrasında orijinal kod geri yüklenmiştir.
+
+### Ölçüm sonuçları
+
+| Tekrar | Fsync ile (kayıt/sn) | Fsync olmadan (kayıt/sn) |
+|---|---:|---:|
+| 1 | 373,56 | 56.176,31 |
+| 2 | 382,25 | 56.835,84 |
+| 3 | 392,30 | 54.531,65 |
+| Ortalama | 382,70 | 55.847,93 |
+
+### Sonuç ve yorum
+
+Fsync kullanılmayan sürüm yaklaşık 145,93 kat daha hızlı çalışmıştır. Bunun nedeni, fsync kullanılmadığında yazılan verilerin kalıcı depolamaya aktarılmasının tamamlanmasının beklenmemesidir.
+
+Fsync kullanıldığında her kayıt için iki senkronizasyon işlemi yapılması yazma performansını düşürmektedir.
+
+Ancak fsync kullanılmadığında işletim sistemi çökmesi veya elektrik kesintisi sonucunda henüz kalıcı depolamaya aktarılmamış veriler kaybolabilir. Bu durum projenin kalıcılık garantisine aykırıdır.
+
+Bu nedenle performans maliyetine rağmen teslim edilen DiskDepo kodunda fsync kullanımı korunmuştur.
+
+Ölçümler WSL sanal diski üzerinde gerçekleştirilmiştir. Sonuçlar kullanılan donanıma ve dosya sistemine bağlı olarak değişebilir.
