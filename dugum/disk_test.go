@@ -1,10 +1,11 @@
 package dugum
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
-
 	"vektordeposu/vektor"
 )
 
@@ -522,4 +523,222 @@ func TestDiskIDTutarliligi(t *testing.T) {
 	}
 
 	t.Log("ID tutarliligi testi basarili")
+}
+
+func TestDiskKaydetAra(t *testing.T) {
+	klasor := t.TempDir()
+
+	depo, err := AcDiskDepo(klasor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer depo.Kapat()
+
+	// Birinci vektor.
+	v1 := make([]byte, vektor.Bayt)
+	binary.LittleEndian.PutUint32(v1[0:4], 0x3f800000)
+
+	// Ikinci vektor.
+	v2 := make([]byte, vektor.Bayt)
+	binary.LittleEndian.PutUint32(v2[4:8], 0x3f800000)
+
+	if err := depo.Kaydet(1, "Birinci metin", v1); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := depo.Kaydet(2, "Ikinci metin", v2); err != nil {
+		t.Fatal(err)
+	}
+
+	// Arama sorgusu.
+	sorgu := make([]float32, 384)
+	sorgu[0] = 1
+
+	sonuclar, err := depo.Ara(sorgu, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(sonuclar) != 1 {
+		t.Fatal("Sonuc sayisi hatali")
+	}
+
+	if sonuclar[0].ID != 1 {
+		t.Fatal("Yanlis ID bulundu")
+	}
+
+	if sonuclar[0].Metin != "Birinci metin" {
+		t.Fatal("Yanlis metin bulundu")
+	}
+
+	t.Log("Kaydet ve Ara entegrasyon testi basarili")
+}
+
+func TestDiskMmapYenileme(t *testing.T) {
+	klasor := t.TempDir()
+
+	depo, err := AcDiskDepo(klasor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer depo.Kapat()
+
+	v1 := make([]byte, vektor.Bayt)
+	v2 := make([]byte, vektor.Bayt)
+
+	binary.LittleEndian.PutUint32(v1[0:4], 0x3f800000)
+	binary.LittleEndian.PutUint32(v2[4:8], 0x3f800000)
+
+	sorgu := make([]float32, 384)
+	sorgu[1] = 1
+
+	// Ilk kaydi ekle.
+	if err := depo.Kaydet(1, "Ilk kayit", v1); err != nil {
+		t.Fatal(err)
+	}
+
+	sonuclar, err := depo.Ara(sorgu, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(sonuclar) != 1 || sonuclar[0].ID != 1 {
+		t.Fatal("Ilk arama basarisiz")
+	}
+
+	// Yeni kayit ekle.
+	if err := depo.Kaydet(2, "Yeni kayit", v2); err != nil {
+		t.Fatal(err)
+	}
+
+	// Tekrar arama yap.
+	sonuclar, err = depo.Ara(sorgu, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(sonuclar) != 1 || sonuclar[0].ID != 2 {
+		t.Fatal("Yeni kayit aramada bulunamadi")
+	}
+
+	t.Log("Mmap yenileme testi basarili")
+}
+
+func TestDiskYenidenAcAra(t *testing.T) {
+	klasor := t.TempDir()
+
+	depo, err := AcDiskDepo(klasor)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	v := make([]byte, vektor.Bayt)
+	binary.LittleEndian.PutUint32(v[0:4], 0x3f800000)
+
+	// Kayit ekle.
+	if err := depo.Kaydet(1, "Kalici metin", v); err != nil {
+		t.Fatal(err)
+	}
+
+	// Depoyu kapat.
+	if err := depo.Kapat(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Depoyu yeniden ac.
+	depo, err = AcDiskDepo(klasor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer depo.Kapat()
+
+	// Arama sorgusu olustur.
+	sorgu := make([]float32, 384)
+	sorgu[0] = 1
+
+	sonuclar, err := depo.Ara(sorgu, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(sonuclar) != 1 {
+		t.Fatal("Sonuc sayisi hatali")
+	}
+
+	if sonuclar[0].ID != 1 {
+		t.Fatal("Yanlis ID bulundu")
+	}
+
+	if sonuclar[0].Metin != "Kalici metin" {
+		t.Fatal("Metin kurtarilamadi")
+	}
+
+	if sonuclar[0].Skor != 1 {
+		t.Fatal("Skor hatali")
+	}
+
+	t.Log("Yeniden acma ve arama testi basarili")
+}
+
+func TestDiskEszamanliKaydetAra(t *testing.T) {
+	klasor := t.TempDir()
+
+	depo, err := AcDiskDepo(klasor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer depo.Kapat()
+
+	v := make([]byte, vektor.Bayt)
+	binary.LittleEndian.PutUint32(v[0:4], 0x3f800000)
+
+	sorgu := make([]float32, 384)
+	sorgu[0] = 1
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	// Birinci goroutine: kayit ekleme.
+	go func() {
+		defer wg.Done()
+
+		for i := 1; i <= 100; i++ {
+			err := depo.Kaydet(uint64(i), "Test metni", v)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	}()
+
+	// Ikinci goroutine: arama yapma.
+	go func() {
+		defer wg.Done()
+
+		for i := 0; i < 100; i++ {
+			_, err := depo.Ara(sorgu, 5)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+		}
+	}()
+
+	// Iki goroutine'in bitmesini bekle.
+	wg.Wait()
+
+	if depo.Sayi() != 100 {
+		t.Fatal("Kayit sayisi hatali")
+	}
+
+	sonuclar, err := depo.Ara(sorgu, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(sonuclar) != 5 {
+		t.Fatal("Arama sonuc sayisi hatali")
+	}
+
+	t.Log("Eszamanli yazma ve arama testi basarili")
 }

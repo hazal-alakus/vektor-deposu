@@ -112,6 +112,12 @@ func AcDiskDepo(klasor string) (*DiskDepo, error) {
 		d.Kapat()
 		return nil, err
 	}
+	// 4. Vektor dosyasini bellege esle.
+	d.esleme, err = vektorEsle(d.vektorDosya)
+	if err != nil {
+		d.Kapat()
+		return nil, err
+	}
 
 	return d, nil
 }
@@ -196,7 +202,16 @@ func (d *DiskDepo) Kaydet(id uint64, metin string, v []byte) error {
 	if err := d.vektorDosya.Sync(); err != nil {
 		return geriAl(err)
 	}
+	// Vektor dosyasi buyudugu icin mmap eslemesini yenile.
+	yeniEsleme, err := vektorEslemeYenile(
+		d.vektorDosya,
+		d.esleme,
+	)
+	if err != nil {
+		return geriAl(err)
+	}
 
+	d.esleme = yeniEsleme
 	d.ofsetler[id] = metinOfset
 
 	return nil
@@ -257,10 +272,33 @@ func (d *DiskDepo) getirKilitli(id uint64) (string, bool, error) {
 }
 
 func (d *DiskDepo) Ara(sorgu []float32, k int) ([]vektor.Sonuc, error) {
-	// TODO
-	return nil, ErrYapilmadi
-}
+	d.mu.RLock()
+	defer d.mu.RUnlock()
 
+	if d.bozuk {
+		return nil, errors.New("depo kurtarma gerektiriyor")
+	}
+
+	sonuclar, err := vektorleriAra(d.esleme, sorgu, k)
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range sonuclar {
+		metin, bulundu, err := d.getirKilitli(sonuclar[i].ID)
+		if err != nil {
+			return nil, err
+		}
+
+		if !bulundu {
+			return nil, errors.New("vektore ait metin bulunamadi")
+		}
+
+		sonuclar[i].Metin = metin
+	}
+
+	return sonuclar, nil
+}
 func (d *DiskDepo) Sayi() int {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
@@ -272,8 +310,21 @@ func (d *DiskDepo) Kapat() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
+	// mmap eslemesini kaldir.
+	e0 := vektorEslemeKaldir(d.esleme)
+	if e0 == nil {
+		d.esleme = nil
+	}
+
+	// Dosyalari kapat.
 	e1 := d.metinDosya.Close()
 	e2 := d.vektorDosya.Close()
+
+	d.bozuk = true
+
+	if e0 != nil {
+		return e0
+	}
 
 	if e1 != nil {
 		return e1
