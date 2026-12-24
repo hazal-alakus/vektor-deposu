@@ -67,34 +67,56 @@ var (
 // kume.CanliUyeler(), kume.Uye(id), kume.Istemci(id).
 
 type ShardYerlesim struct {
-	kume  *Kume
-	kopya int    // R
-	veri  string // katalog.log'un klasörü
-	// TODO: katalog, shard haritası, kilitler...
+	kume    *Kume
+	kopya   int    // R
+	veri    string // katalog.log'un klasörü
+	katalog *kaliciKatalog
+	// TODO (B1): shard seçimi için gerekli ek alanlar.
 }
 
 // YeniShardYerlesim, katalogu diskten yükleyip yerleşimi hazırlamaktadır.
 func YeniShardYerlesim(kume *Kume, kopya int, veri string) (*ShardYerlesim, error) {
-	// TODO
-	return nil, ErrYapilmadi
+	katalog, err := katalogAc(veri, kopya)
+	if err != nil {
+		return nil, err
+	}
+	return &ShardYerlesim{kume: kume, kopya: kopya, veri: veri, katalog: katalog}, nil
 }
 
 func (y *ShardYerlesim) Ekle(ctx context.Context, id uint64, metin string, v []byte) error {
-	// TODO
-	return ErrYapilmadi
+	return y.katalog.ekle(ctx, id, func() ([]uint32, error) {
+		return y.kopyalariYaz(ctx, id, metin, v)
+	})
+}
+
+// B1 bağlantısı: Eren'in paralel Kaydet ve yedek düğüm seçimi burada çalışır.
+// Yalnızca Kaydet onayı alınan farklı düğüm ID'lerini döndürmelidir.
+// Katalog kontrolü ve fsync Ekle tarafından yapılır.
+func (y *ShardYerlesim) kopyalariYaz(ctx context.Context, id uint64, metin string, v []byte) ([]uint32, error) {
+	// TODO (B1)
+	return nil, ErrYapilmadi
 }
 
 func (y *ShardYerlesim) Getir(ctx context.Context, id uint64) (string, error) {
-	// TODO
+	dugumler, ok := y.katalog.kopyalari(id)
+	if !ok {
+		return "", ErrBulunamadi
+	}
+	return y.getirKopyalardan(ctx, id, dugumler)
+}
+
+// B3 bağlantısı: Yalnızca katalogda kayıtlı kopyalar denenir.
+func (y *ShardYerlesim) getirKopyalardan(ctx context.Context, id uint64, dugumler []uint32) (string, error) {
+	// TODO (B3)
 	return "", ErrYapilmadi
 }
 
 func (y *ShardYerlesim) Sor(ctx context.Context, v []byte, k int) ([]vektor.Sonuc, int, int, error) {
-	// TODO
+	// TODO (B3): sonuçları birleştirirken y.katalog.varMi(sonuc.ID)
+	// ile yalnızca onaylanmış kayıtları kabul edin.
 	return nil, 0, 0, ErrYapilmadi
 }
 
 func (y *ShardYerlesim) Toplam() int {
-	// TODO
-	return 0
+	return y.katalog.toplam()
 }
