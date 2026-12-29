@@ -40,7 +40,7 @@ fi
 } > "$cikti/makine.txt"
 
 stats() {
-    timeout 10 docker compose exec -T koordinator bash /kod/scripts/sor.sh STATS
+    timeout -k 2s 10s docker exec "$COMPOSE_PROJECT_NAME-koordinator-1" bash /kod/scripts/sor.sh STATS
 }
 bekle() {
     local hedef=$1
@@ -61,18 +61,37 @@ bekle() {
     return 1
 }
 
+
+izle() {
+    local d="$COMPOSE_PROJECT_NAME-dugum-1"
+    local k="$COMPOSE_PROJECT_NAME-koordinator-1"
+
+    docker exec -d "$d" sh -c 'exec strace -q -c -f -o /tmp/strace.txt -p "$(pidof dugum)"'
+    sleep 2
+    docker exec "$d" pidof strace
+
+    local sonuc=0
+    timeout -k 5s 15m docker exec "$k" "$@" || sonuc=$?
+
+    docker exec "$d" sh -c 'kill -INT "$(pidof strace)"'
+    sleep 2
+    docker exec "$d" cat /tmp/strace.txt | tee strace-dugum-1.txt
+
+    return "$sonuc"
+}
+
 docker compose build koordinator dugum
 for tekrar in 1 2 3; do
     docker compose up -d --no-deps --no-build koordinator dugum
     bekle 0 > "$cikti/stats-once-$tekrar.txt"
 
-    bash scripts/strace-dugum.sh 1 yuk ekle -n 1000 -es 1 -ilk 1 |
+    izle yuk ekle -n 1000 -es 1 -ilk 1 |
         tee "$cikti/kaydet-$tekrar.log"
     mv strace-dugum-1.txt "$cikti/kaydet-$tekrar.txt"
     grep -Eq '^[[:space:]]*OK[[:space:]]+1000[[:space:]]*$' "$cikti/kaydet-$tekrar.log"
     bekle 1000 > "$cikti/stats-sonra-$tekrar.txt"
 
-    bash scripts/strace-dugum.sh 1 yuk sor -n 100 -k 10 -es 1 |
+    izle yuk sor -n 100 -k 10 -es 1 |
         tee "$cikti/ara-$tekrar.log"
     mv strace-dugum-1.txt "$cikti/ara-$tekrar.txt"
     grep -Eq '^[[:space:]]*RESULTS cevap veren 3/3[[:space:]]+100[[:space:]]*$' "$cikti/ara-$tekrar.log"
