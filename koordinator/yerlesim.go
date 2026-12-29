@@ -93,8 +93,7 @@ func (y *ShardYerlesim) Ekle(ctx context.Context, id uint64, metin string, v []b
 // Yalnızca Kaydet onayı alınan farklı düğüm ID'lerini döndürmelidir.
 // Katalog kontrolü ve fsync Ekle tarafından yapılır.
 func (y *ShardYerlesim) kopyalariYaz(ctx context.Context, id uint64, metin string, v []byte) ([]uint32, error) {
-	// TODO (B1)
-	return nil, ErrYapilmadi
+	return y.erenYaz(ctx, id, metin, v)
 }
 
 func (y *ShardYerlesim) Getir(ctx context.Context, id uint64) (string, error) {
@@ -107,14 +106,11 @@ func (y *ShardYerlesim) Getir(ctx context.Context, id uint64) (string, error) {
 
 // B3 bağlantısı: Yalnızca katalogda kayıtlı kopyalar denenir.
 func (y *ShardYerlesim) getirKopyalardan(ctx context.Context, id uint64, dugumler []uint32) (string, error) {
-	// TODO (B3)
-	return "", ErrYapilmadi
+	return y.erenGetir(ctx, id, dugumler)
 }
 
 func (y *ShardYerlesim) Sor(ctx context.Context, v []byte, k int) ([]vektor.Sonuc, int, int, error) {
-	// TODO (B3): sonuçları birleştirirken y.katalog.varMi(sonuc.ID)
-	// ile yalnızca onaylanmış kayıtları kabul edin.
-	return nil, 0, 0, ErrYapilmadi
+	return y.erenSor(ctx, v, k)
 }
 
 func (y *ShardYerlesim) Toplam() int {
