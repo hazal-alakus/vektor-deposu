@@ -1,0 +1,5 @@
+T2 başlıyor (vektortest-27619-1798562015264514070-t2)
+T1 STATS: {1: ('CANLI', 3994), 2: ('CANLI', 4003), 3: ('CANLI', 4004), 4: ('CANLI', 4004), 5: ('CANLI', 3995)}
+T1 toplam kayıt: 10000
+T2: 10.000 GET ve 20 ASK doğrulandı.
+T2: GECTI

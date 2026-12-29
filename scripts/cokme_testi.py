@@ -188,6 +188,10 @@ def t2(kume):
                 and all(3200 <= s <= 4800 for s in sayilar))
 
     bekle("T1 dağılımı (3200–4800)", dengeli)
+    with Istemci() as c:
+        uyeler, toplam = c.stats()
+        print("T1 STATS:", uyeler, flush=True)
+        print("T1 toplam kayıt:", toplam, flush=True)
     getir_dogrula(ids)
     once = sorulari_sor(5)
     kume.dugum_oldur(3)

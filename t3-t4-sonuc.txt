@@ -1,0 +1,8 @@
+T3 başlıyor (vektortest-28537-1798562220408587712-t3)
+T3: yük devam ederken düğüm 2 öldürülüyor.
+T3: 10000 OK kaydı doğrulandı.
+T3: GECTI
+T4 başlıyor (vektortest-28537-1798562276151850269-t4)
+T4: 5.000 eski kayıt ve 1 yeni kayıt doğrulandı.
+B2: yük altında çökmeden önce alınan 70 ek OK doğrulandı.
+T4: GECTI
