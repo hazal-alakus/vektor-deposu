@@ -40,7 +40,7 @@ fi
 } > "$cikti/makine.txt"
 
 stats() {
-    timeout 10 docker compose exec -T koordinator bash /kod/scripts/sor.sh STATS
+        timeout -k 2s 10s docker compose exec -T koordinator bash /kod/scripts/sor.sh STATS </dev/null
 }
 bekle() {
     local hedef=$1
