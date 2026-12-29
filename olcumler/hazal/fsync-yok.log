@@ -1,0 +1,17 @@
+=== RUN   TestM2Kaydet
+    disk_m2_test.go:39: Kayit sayisi: 10000
+    disk_m2_test.go:40: Toplam sure: 160.852882ms
+    disk_m2_test.go:41: Saniyedeki Kaydet sayisi: 62168.61
+--- PASS: TestM2Kaydet (0.17s)
+=== RUN   TestM2Kaydet
+    disk_m2_test.go:39: Kayit sayisi: 10000
+    disk_m2_test.go:40: Toplam sure: 158.872413ms
+    disk_m2_test.go:41: Saniyedeki Kaydet sayisi: 62943.59
+--- PASS: TestM2Kaydet (0.16s)
+=== RUN   TestM2Kaydet
+    disk_m2_test.go:39: Kayit sayisi: 10000
+    disk_m2_test.go:40: Toplam sure: 154.385471ms
+    disk_m2_test.go:41: Saniyedeki Kaydet sayisi: 64772.93
+--- PASS: TestM2Kaydet (0.16s)
+PASS
+ok  	vektordeposu/dugum	0.494s

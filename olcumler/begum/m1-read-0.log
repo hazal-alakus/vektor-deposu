@@ -1,0 +1,16 @@
+[dugum-1] 15:09:38.124024 dinleniyor: 127.0.0.1:17101, depo: disk
+[dugum-1] 15:09:38.127043 kümeye katıldı: dugum-1, ilan adresi 127.0.0.1:17101, veri klasörü /home/unsalbegum/t5-depo
+[dugum-1] 15:09:38.127054 
+
+Üyeler {canlı: 1, toplam: 1} [
+	Üye 127.0.0.1:17101       dugum-1   CANLI  ← bu düğüm
+]
+[dugum-1] 15:09:45.367523 M1 mod=read soguk=false sure=1.645 minor=377483 major=0
+[dugum-1] 15:09:45.368501 kalp atışı gönderilemedi: rpc error: code = DeadlineExceeded desc = context deadline exceeded
+[dugum-1] 15:09:46.971814 M1 mod=read soguk=false sure=1.589 minor=377418 major=0
+[dugum-1] 15:09:53.514783 M1 mod=read soguk=false sure=6.531 minor=377492 major=0
+[dugum-1] 15:09:53.515105 kalp atışı gönderilemedi: rpc error: code = DeadlineExceeded desc = context deadline exceeded
+[dugum-1] 15:09:53.515147 kayıt sayısı: 1000000
+[dugum-1] 15:09:55.663455 M1 mod=read soguk=false sure=2.127 minor=0 major=0
+[dugum-1] 15:09:55.663616 kalp atışı gönderilemedi: rpc error: code = DeadlineExceeded desc = context deadline exceeded
+[dugum-1] 15:09:55.671495 terminated alındı, kapanılıyor

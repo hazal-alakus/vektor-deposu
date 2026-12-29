@@ -1,0 +1,24 @@
+diff --git a/dugum/disk.go b/dugum/disk.go
+index cc9d3ef..739db55 100644
+--- a/dugum/disk.go
++++ b/dugum/disk.go
+@@ -187,9 +187,6 @@ func (d *DiskDepo) Kaydet(id uint64, metin string, v []byte) error {
+ 		return geriAl(err)
+ 	}
+ 
+-	if err := d.metinDosya.Sync(); err != nil {
+-		return geriAl(err)
+-	}
+ 
+ 	vektorKayit := make([]byte, 1544)
+ 	binary.LittleEndian.PutUint64(vektorKayit[0:8], id)
+@@ -199,9 +196,6 @@ func (d *DiskDepo) Kaydet(id uint64, metin string, v []byte) error {
+ 		return geriAl(err)
+ 	}
+ 
+-	if err := d.vektorDosya.Sync(); err != nil {
+-		return geriAl(err)
+-	}
+ 	// Vektor dosyasi buyudugu icin mmap eslemesini yenile.
+ 	yeniEsleme, err := vektorEslemeYenile(
+ 		d.vektorDosya,

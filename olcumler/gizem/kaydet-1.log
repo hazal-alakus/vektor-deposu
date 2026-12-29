@@ -1,0 +1,45 @@
+ADD: id 1–1000, 1 eşzamanlı bağlantı
+İstek:         1000
+Toplam süre:   9.15 sn
+Hız:           109.3 ADD/sn
+Gecikme (ms):  ort 9.14   p50 9.08   p95 10.53   p99 12.33   en çok 15.04
+Cevaplar:
+  OK                           1000
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ------------------
+ 71.40   17.808582        1389     12815       347 futex
+  9.63    2.401655          96     24986           nanosleep
+  9.34    2.328965         315      7386         1 epoll_pwait
+  4.55    1.135130         567      2000           fsync
+  2.34    0.584383         116      5027           write
+  1.34    0.334938          55      6040      3016 read
+  0.85    0.212695          70      3000           fstat
+  0.24    0.058906          57      1021           mmap
+  0.18    0.045878          45      1000           munmap
+  0.07    0.018571          42       436           sched_yield
+  0.01    0.001560         111        14           getsockopt
+  0.01    0.001435         478         3           clone
+  0.01    0.001390          77        18           rt_sigprocmask
+  0.00    0.000967          64        15           prctl
+  0.00    0.000936          66        14           getpid
+  0.00    0.000833         416         2           socket
+  0.00    0.000790         131         6           mprotect
+  0.00    0.000772          55        14           tgkill
+  0.00    0.000674          67        10           setsockopt
+  0.00    0.000582         291         2         2 connect
+  0.00    0.000517          51        10           pread64
+  0.00    0.000438          43        10           sched_getaffinity
+  0.00    0.000347         115         3           epoll_ctl
+  0.00    0.000324         108         3           getsockname
+  0.00    0.000297         148         2           getpeername
+  0.00    0.000256          18        14         1 rt_sigreturn
+  0.00    0.000252         252         1           restart_syscall
+  0.00    0.000223          74         3           rseq
+  0.00    0.000212         212         1           close
+  0.00    0.000166          55         3           set_robust_list
+  0.00    0.000136          68         2         1 accept4
+  0.00    0.000119         119         1           openat
+  0.00    0.000117          19         6           sigaltstack
+  0.00    0.000043          14         3           gettid
+------ ----------- ----------- --------- --------- ------------------
+100.00   24.943089         390     63871      3368 total

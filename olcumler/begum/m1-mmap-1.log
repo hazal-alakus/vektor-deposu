@@ -1,0 +1,13 @@
+[dugum-1] 15:10:31.854214 dinleniyor: 127.0.0.1:17101, depo: disk
+[dugum-1] 15:10:31.857297 kümeye katıldı: dugum-1, ilan adresi 127.0.0.1:17101, veri klasörü /home/unsalbegum/t5-depo
+[dugum-1] 15:10:31.857316 
+
+Üyeler {canlı: 1, toplam: 1} [
+	Üye 127.0.0.1:17101       dugum-1   CANLI  ← bu düğüm
+]
+[dugum-1] 15:10:41.458981 M1 mod=mmap soguk=true sure=1.001 minor=1145 major=0
+[dugum-1] 15:10:42.026865 M1 mod=mmap soguk=true sure=0.557 minor=1145 major=1
+[dugum-1] 15:10:42.026949 kayıt sayısı: 1000000
+[dugum-1] 15:10:42.578312 M1 mod=mmap soguk=true sure=0.542 minor=1145 major=1
+[dugum-1] 15:10:43.112976 M1 mod=mmap soguk=true sure=0.524 minor=1143 major=1
+[dugum-1] 15:10:43.120409 terminated alındı, kapanılıyor

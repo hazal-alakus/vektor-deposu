@@ -15,5 +15,6 @@
 #   - OK almış id'lerin listesini bir dosyada tutunuz; sonra hepsini GET ile doğrulayınız.
 set -euo pipefail
 
-echo "henüz yazılmadı" >&2
-exit 1
+cd "$(dirname "$0")/.."
+command -v python3 >/dev/null || { echo "Python 3 gerekli." >&2; exit 1; }
+exec python3 scripts/cokme_testi.py "$@"
