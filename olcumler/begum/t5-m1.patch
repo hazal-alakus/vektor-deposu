@@ -1,0 +1,117 @@
+diff --git a/dugum/disk.go b/dugum/disk.go
+index cc9d3ef..a4a07cb 100644
+--- a/dugum/disk.go
++++ b/dugum/disk.go
+@@ -1,6 +1,10 @@
+ package dugum
+ 
+ import (
++	"golang.org/x/sys/unix"
++	"log"
++	"time"
++
+ 	"encoding/binary"
+ 	"errors"
+ 	"hash/crc32"
+@@ -272,14 +276,53 @@ func (d *DiskDepo) getirKilitli(id uint64) (string, bool, error) {
+ }
+ 
+ func (d *DiskDepo) Ara(sorgu []float32, k int) ([]vektor.Sonuc, error) {
+-	d.mu.RLock()
+-	defer d.mu.RUnlock()
++	d.mu.Lock()
++	defer d.mu.Unlock()
+ 
+ 	if d.bozuk {
+ 		return nil, errors.New("depo kurtarma gerektiriyor")
+ 	}
+ 
+-	sonuclar, err := vektorleriAra(d.esleme, sorgu, k)
++	mod := os.Getenv("M1_MOD")
++	soguk := os.Getenv("M1_SOGUK") == "1"
++
++	if soguk {
++		if err := vektorEslemeKaldir(d.esleme); err != nil {
++			return nil, err
++		}
++		d.esleme = nil
++
++		if err := unix.Fadvise(
++			int(d.vektorDosya.Fd()), 0, 0,
++			unix.FADV_DONTNEED,
++		); err != nil {
++			return nil, err
++		}
++	}
++
++	var once, sonra unix.Rusage
++	if err := unix.Getrusage(unix.RUSAGE_SELF, &once); err != nil {
++		return nil, err
++	}
++	basla := time.Now()
++
++	var veri []byte
++	var err error
++
++	if mod == "read" {
++		veri, err = os.ReadFile(d.vektorDosya.Name())
++	} else {
++		if len(d.esleme) == 0 {
++			d.esleme, err = vektorEsle(d.vektorDosya)
++		}
++		veri = d.esleme
++	}
++
++	if err != nil {
++		return nil, err
++	}
++
++	sonuclar, err := vektorleriAra(veri, sorgu, k)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -289,16 +332,25 @@ func (d *DiskDepo) Ara(sorgu []float32, k int) ([]vektor.Sonuc, error) {
+ 		if err != nil {
+ 			return nil, err
+ 		}
+-
+ 		if !bulundu {
+ 			return nil, errors.New("vektore ait metin bulunamadi")
+ 		}
+-
+ 		sonuclar[i].Metin = metin
+ 	}
+ 
++	sure := time.Since(basla)
++	if err := unix.Getrusage(unix.RUSAGE_SELF, &sonra); err != nil {
++		return nil, err
++	}
++
++	log.Printf("M1 mod=%s soguk=%v sure=%.3f minor=%d major=%d",
++		mod, soguk, sure.Seconds(),
++		sonra.Minflt-once.Minflt,
++		sonra.Majflt-once.Majflt)
++
+ 	return sonuclar, nil
+ }
++
+ func (d *DiskDepo) Sayi() int {
+ 	d.mu.RLock()
+ 	defer d.mu.RUnlock()
+diff --git a/koordinator/basit_yerlesim.go b/koordinator/basit_yerlesim.go
+index dd1e161..d63a523 100644
+--- a/koordinator/basit_yerlesim.go
++++ b/koordinator/basit_yerlesim.go
+@@ -28,7 +28,11 @@ type BasitYerlesim struct {
+ }
+ 
+ func YeniBasitYerlesim(kume *Kume) *BasitYerlesim {
+-	return &BasitYerlesim{kume: kume, katalog: map[uint64]uint32{}}
++	y := &BasitYerlesim{kume: kume, katalog: map[uint64]uint32{}}
++        for id := uint64(1); id <= 1000000; id++ {
++                y.katalog[id] = 1
++        }
++        return y
+ }
+ 
+ func (y *BasitYerlesim) Ekle(ctx context.Context, id uint64, metin string, v []byte) error {
