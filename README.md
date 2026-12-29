@@ -513,6 +513,16 @@ Ara işlemi kalıcı veri yazmadığı için fsync çağrısı yapılmamıştır
 
 Ayrıntılı ölçümler: [M3 ölçüm raporu](olcumler/gizem/README.md)
 
+**Final doğrulaması (29.12.2026):**
+
+Son entegrasyon ve Docker uyumluluk düzenlemelerinden sonra
+M3 ölçümleri üç tekrar halinde yeniden gerçekleştirilmiştir.
+Ölçüm betiği başarıyla tamamlanmıştır.
+
+- [Final ölçüm dosyaları](olcumler/gizem/m3-final/)
+- [Sistem çağrısı ortalamaları](olcumler/gizem/m3-final/ortalama.tsv)
+- [Makine bilgileri](olcumler/gizem/m3-final/makine.txt)
+- [B2, C ve M3 ayrıntılı raporu](Gizem_B2_C_M3_raporu.md)
 
 ## Test Sonuçları (T1–T5)
 
